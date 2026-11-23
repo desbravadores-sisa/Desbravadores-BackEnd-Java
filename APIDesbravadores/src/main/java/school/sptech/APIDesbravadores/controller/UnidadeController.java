@@ -98,14 +98,18 @@ public class UnidadeController {
 
     @DeleteMapping("/{idUnidade}")
     @PreAuthorize("hasRole('DIRETORIA')")
-    @Operation(summary = "Deletar uma unidade", description = "Remove uma unidade do clube e desvincula os usuários que pertenciam a ela")
+    @Operation(summary = "Deletar uma unidade", description = "Remove a unidade do clube do diretor e seus registros associados, preservando e desvinculando os usuários")
     @ApiResponse(responseCode = "204", description = "Unidade deletada com sucesso")
     @ApiResponse(responseCode = "401", description = "Usuário não autenticado")
     @ApiResponse(responseCode = "403", description = "Usuário não possui a permissão DIRETOR")
-    @ApiResponse(responseCode = "404", description = "Unidade não encontrada")
+    @ApiResponse(responseCode = "404", description = "Unidade não encontrada no clube do usuário")
     public ResponseEntity<Void> deletarUnidade(
-            @Parameter(description = "ID da unidade a ser deletada", example = "1") @PathVariable Integer idUnidade){
-        unidadeService.deletarUnidade(idUnidade);
+            @Parameter(description = "ID da unidade a ser deletada", example = "1") @PathVariable Integer idUnidade,
+            @AuthenticationPrincipal UsuarioDetalhesDto usuarioLogado){
+        if (usuarioLogado == null) {
+            return ResponseEntity.status(401).build();
+        }
+        unidadeService.deletarUnidade(idUnidade, usuarioLogado.getIdClube());
         return ResponseEntity.status(204).build();
     }
 

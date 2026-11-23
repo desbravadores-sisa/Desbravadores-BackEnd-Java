@@ -136,12 +136,20 @@ class UnidadeControllerTest {
 
     @Test
     void deletarUnidadeDeveRemoverUnidade() throws Exception {
-        doNothing().when(unidadeService).deletarUnidade(2);
+        autenticar(diretor());
+        doNothing().when(unidadeService).deletarUnidade(2, 10);
 
         mockMvc.perform(delete("/unidades/{idUnidade}", 2))
                 .andExpect(status().isNoContent());
 
-        verify(unidadeService).deletarUnidade(2);
+        verify(unidadeService).deletarUnidade(2, 10);
+    }
+
+    @Test
+    void deletarUnidadeSemUsuarioRetornaNaoAutorizado() throws Exception {
+        mockMvc.perform(delete("/unidades/{idUnidade}", 2))
+                .andExpect(status().isUnauthorized());
+        org.mockito.Mockito.verifyNoInteractions(unidadeService);
     }
 
     @Test

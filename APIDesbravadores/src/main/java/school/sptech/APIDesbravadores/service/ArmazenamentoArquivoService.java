@@ -4,7 +4,11 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import school.sptech.APIDesbravadores.exception.EntidadeNaoEncontradaException;
 import school.sptech.APIDesbravadores.exception.RequisicaoInvalidaException;
 
@@ -14,6 +18,9 @@ import java.net.MalformedURLException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
@@ -29,6 +36,7 @@ public class ArmazenamentoArquivoService {
 
     public static final String PREFIXO_URL = "/arquivos/";
 
+    private static final Logger log = LoggerFactory.getLogger(ArmazenamentoArquivoService.class);
     private static final Map<String, String> EXTENSOES = Map.of(
             "image/jpeg", "jpg",
             "image/png", "png",
@@ -116,6 +124,63 @@ public class ArmazenamentoArquivoService {
             // arquivo órfão não impede a operação
         }
     }
+
+    public void removerAoExcluirUnidade(Collection<String> urls) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            throw new IllegalStateException("A exclusão de arquivos exige uma transação ativa");
+        }
+        List<ArquivoPendente> pendentes = new ArrayList<>();
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                IOException falha = null;
+                for (ArquivoPendente arquivo : pendentes) {
+                    try {
+                        Files.deleteIfExists(arquivo.temporario());
+                    } catch (IOException e) {
+                        log.error("Não foi possível excluir o arquivo temporário {}", arquivo.temporario(), e);
+                        if (falha == null) falha = e;
+                        else falha.addSuppressed(e);
+                    }
+                }
+                if (falha != null) {
+                    throw new IllegalStateException("Unidade excluída, mas houve falha ao remover arquivos de evidência", falha);
+                }
+            }
+
+            @Override
+            public void afterCompletion(int status) {
+                if (status != STATUS_ROLLED_BACK) return;
+                for (ArquivoPendente arquivo : pendentes) {
+                    try {
+                        Files.move(arquivo.temporario(), arquivo.original());
+                    } catch (IOException e) {
+                        log.error("Não foi possível restaurar o arquivo {} após rollback; cópia em {}",
+                                arquivo.original(), arquivo.temporario(), e);
+                    }
+                }
+            }
+        });
+
+        for (String url : urls.stream().distinct().toList()) {
+            if (url == null || !url.startsWith(PREFIXO_URL)) continue;
+            String nome = url.substring(PREFIXO_URL.length());
+            if (!NOME_VALIDO.matcher(nome).matches()) {
+                throw new IllegalStateException("Caminho local de evidência inválido: " + url);
+            }
+            Path original = pasta.resolve(nome);
+            if (Files.notExists(original)) continue;
+            Path temporario = pasta.resolve(".exclusao-" + nome);
+            try {
+                Files.move(original, temporario);
+                pendentes.add(new ArquivoPendente(original, temporario));
+            } catch (IOException e) {
+                throw new IllegalStateException("Não foi possível preparar a exclusão do arquivo " + url, e);
+            }
+        }
+    }
+
+    private record ArquivoPendente(Path original, Path temporario) {}
 
     public static String tipoMime(String nome) {
         if (nome.endsWith(".png")) return "image/png";

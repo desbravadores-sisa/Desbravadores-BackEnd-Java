@@ -5,7 +5,6 @@ import org.springframework.transaction.annotation.Transactional;
 import school.sptech.APIDesbravadores.domain.Clube;
 import school.sptech.APIDesbravadores.domain.ResumoUnidadeView;
 import school.sptech.APIDesbravadores.domain.Unidade;
-import school.sptech.APIDesbravadores.domain.Usuario;
 import school.sptech.APIDesbravadores.dto.UnidadeAtualizacaoDto;
 import school.sptech.APIDesbravadores.dto.UnidadeCriacaoDto;
 import school.sptech.APIDesbravadores.dto.UnidadeResponseDto;
@@ -17,7 +16,7 @@ import school.sptech.APIDesbravadores.mapper.UnidadeMapper;
 import school.sptech.APIDesbravadores.repository.ClubeRepository;
 import school.sptech.APIDesbravadores.repository.ResumoUnidadeViewRepository;
 import school.sptech.APIDesbravadores.repository.UnidadeRepository;
-import school.sptech.APIDesbravadores.repository.UsuarioRepository;
+import school.sptech.APIDesbravadores.repository.ExclusaoUnidadeRepository;
 
 import java.util.List;
 import java.util.Optional;
@@ -27,17 +26,18 @@ public class UnidadeService {
 
     private final UnidadeRepository unidadeRepository;
     private final ClubeRepository clubeRepository;
-    private final UsuarioRepository usuarioRepository;
     private final ResumoUnidadeViewRepository resumoUnidadeViewRepository;
+    private final ExclusaoUnidadeRepository exclusaoUnidadeRepository;
+    private final ArmazenamentoArquivoService armazenamento;
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private school.sptech.APIDesbravadores.repository.PenalidadeRepository penalidadeRepository;
-
-    public UnidadeService(UnidadeRepository unidadeRepository, ClubeRepository clubeRepository, UsuarioRepository usuarioRepository, ResumoUnidadeViewRepository resumoUnidadeViewRepository) {
+    public UnidadeService(UnidadeRepository unidadeRepository, ClubeRepository clubeRepository,
+                          ResumoUnidadeViewRepository resumoUnidadeViewRepository,
+                          ExclusaoUnidadeRepository exclusaoUnidadeRepository, ArmazenamentoArquivoService armazenamento) {
         this.unidadeRepository = unidadeRepository;
         this.clubeRepository = clubeRepository;
-        this.usuarioRepository = usuarioRepository;
         this.resumoUnidadeViewRepository = resumoUnidadeViewRepository;
+        this.exclusaoUnidadeRepository = exclusaoUnidadeRepository;
+        this.armazenamento = armazenamento;
     }
 
     @Transactional(readOnly = true)
@@ -131,18 +131,12 @@ public class UnidadeService {
     }
 
     @Transactional
-    public void deletarUnidade(Integer idUnidade){
-        if (!unidadeRepository.existsById(idUnidade)){
+    public void deletarUnidade(Integer idUnidade, Integer idClube){
+        if (idClube == null || !exclusaoUnidadeRepository.bloquearUnidadeDoClube(idUnidade, idClube)){
             throw new UnidadeNãoEncontradaException();
         }
-        if (penalidadeRepository != null) {
-            penalidadeRepository.deleteByUnidadeId(idUnidade);
-        }
-        List<Usuario> usuarios = usuarioRepository.findByUnidadeId(idUnidade);
-        for (Usuario usuario : usuarios) {
-            usuario.setUnidade(null);
-            usuarioRepository.save(usuario);
-        }
-        unidadeRepository.deleteById(idUnidade);
+        List<String> arquivos = exclusaoUnidadeRepository.arquivosExclusivos(idUnidade);
+        exclusaoUnidadeRepository.excluirDependencias(idUnidade);
+        armazenamento.removerAoExcluirUnidade(arquivos);
     }
 }

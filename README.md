@@ -108,6 +108,8 @@ cd APIDesbravadores
 
 As rotas da Diretoria exigem `hasRole('DIRETORIA')`. `GET /tarefas/kanban`, `PATCH /tarefas/{id}/status`, `PUT /tarefas-unidades/{id}/status` e `/unidades/conselheiro` exigem `hasRole('CONSELHEIRO')` e usam a unidade do usuário logado. O conselheiro não move tarefas para `CONCLUIDA`: isso acontece quando a Diretoria aprova a evidência.
 
+`DELETE /unidades/{idUnidade}` é restrito à Diretoria do mesmo clube. Retorna `204` ao excluir ou `404` se a unidade não existir no clube. Remove permanentemente desbravadores, convites, penalidades, evidências, execuções, checklists e vínculos associados, além das notificações que referenciam evidências e penalidades removidas. Os usuários são mantidos sem unidade; tarefas, cadernos e demais dados compartilhados são preservados. Arquivos locais exclusivos das evidências são excluídos; arquivos usados por outros registros e arquivos em URLs externas são preservados. A exclusão dos dados do banco é transacional. Se a limpeza física falhar após o commit, a API registra o caminho temporário para recuperação manual e informa erro. Uma interrupção inesperada também pode deixar arquivos com prefixo `.exclusao-` na pasta de uploads: confira as referências no banco antes de restaurar o nome original ou removê-los.
+
 ## Testes
 
 ```bash
