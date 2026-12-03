@@ -153,4 +153,20 @@ class UsuarioControllerTest {
             .andExpect(jsonPath("$.status").value(401))
                 .andExpect(jsonPath("$.message").value("Senha atual incorreta."));
         }
+
+    @Test
+    void atualizarUnidadeDeveDelegarParaOServiceComOClubeDoLogado() throws Exception {
+        UsuarioDetalhesDto usuarioLogado = new UsuarioDetalhesDto(
+            1, "Ana", "ana@clube.com", "HASH", "DIRETOR", 1, null
+        );
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+            usuarioLogado, null, usuarioLogado.getAuthorities()
+        ));
+        when(usuarioService.atualizarUnidade(1, 7, 2)).thenReturn(new UsuarioResponseDto());
+
+        mockMvc.perform(put("/usuarios/{idUsuario}/unidade", 7)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"idUnidade\":2}"))
+            .andExpect(status().isOk());
+    }
 }

@@ -19,6 +19,7 @@ import school.sptech.APIDesbravadores.dto.UsuarioPerfilUpdateDto;
 import school.sptech.APIDesbravadores.dto.UsuarioResponseDto;
 import school.sptech.APIDesbravadores.dto.UsuarioSenhaUpdateDto;
 import school.sptech.APIDesbravadores.dto.UsuarioSessaoDto;
+import school.sptech.APIDesbravadores.dto.UsuarioUnidadeUpdateDto;
 import school.sptech.APIDesbravadores.dto.UsuarioTokenDto;
 import school.sptech.APIDesbravadores.mapper.UsuarioMapper;
 import school.sptech.APIDesbravadores.service.UsuarioService;
@@ -149,6 +150,22 @@ public class UsuarioController {
         }
         usuarioService.alterarSenha(usuarioLogado.getEmail(), dto);
         return ResponseEntity.ok().build();
+    }
+
+    @PutMapping("/{idUsuario}/unidade")
+    @PreAuthorize("hasRole('DIRETORIA')")
+    @Operation(summary = "Reatribuir a unidade de um usuário",
+            description = "Diretoria vincula o usuário a outra unidade do mesmo clube; idUnidade nulo remove o vínculo")
+    @ApiResponse(responseCode = "200", description = "Unidade atualizada com sucesso")
+    @ApiResponse(responseCode = "404", description = "Usuário ou unidade não encontrados")
+    public ResponseEntity<UsuarioResponseDto> atualizarUnidade(
+            @PathVariable Integer idUsuario,
+            @RequestBody UsuarioUnidadeUpdateDto dto,
+            @AuthenticationPrincipal UsuarioDetalhesDto usuarioLogado) {
+        if (usuarioLogado == null) {
+            return ResponseEntity.status(401).build();
+        }
+        return ResponseEntity.ok(usuarioService.atualizarUnidade(usuarioLogado.getIdClube(), idUsuario, dto.idUnidade()));
     }
 
     @DeleteMapping("")

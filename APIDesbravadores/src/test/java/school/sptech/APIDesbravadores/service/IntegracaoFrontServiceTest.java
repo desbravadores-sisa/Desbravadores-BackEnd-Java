@@ -191,7 +191,7 @@ class IntegracaoFrontServiceTest {
         PasswordEncoder encoder = mock(PasswordEncoder.class);
         when(encoder.encode(any())).thenReturn("HASH");
         return new UsuarioService(repo, mock(GerenciadorTokenJwt.class), mock(AuthenticationManager.class),
-                encoder, mock(ClubeRepository.class), mock(PerfilRepository.class), conviteRepo);
+                encoder, mock(ClubeRepository.class), mock(PerfilRepository.class), conviteRepo, mock(UnidadeRepository.class));
     }
 
             @Test
@@ -206,7 +206,7 @@ class IntegracaoFrontServiceTest {
             when(authenticationManager.authenticate(any(Authentication.class))).thenReturn(authentication);
             GerenciadorTokenJwt tokenManager = mock(GerenciadorTokenJwt.class);
             UsuarioService service = new UsuarioService(repo, tokenManager, authenticationManager,
-                mock(PasswordEncoder.class), mock(ClubeRepository.class), mock(PerfilRepository.class), mock(ConviteRepository.class));
+                mock(PasswordEncoder.class), mock(ClubeRepository.class), mock(PerfilRepository.class), mock(ConviteRepository.class), mock(UnidadeRepository.class));
 
             UsuarioLoginDto login = new UsuarioLoginDto();
             login.setEmail("ana@clube.com");
@@ -285,7 +285,7 @@ class IntegracaoFrontServiceTest {
         when(repo.findByEmail("ana@clube.com")).thenReturn(Optional.of(usuario()));
         when(repo.findByEmail("outro@clube.com")).thenReturn(Optional.of(new Usuario()));
         UsuarioService service = new UsuarioService(repo, mock(GerenciadorTokenJwt.class), mock(AuthenticationManager.class),
-                mock(PasswordEncoder.class), mock(ClubeRepository.class), mock(PerfilRepository.class), mock(ConviteRepository.class));
+                mock(PasswordEncoder.class), mock(ClubeRepository.class), mock(PerfilRepository.class), mock(ConviteRepository.class), mock(UnidadeRepository.class));
 
         UsuarioPerfilUpdateDto dto = new UsuarioPerfilUpdateDto();
         dto.setNome("Ana");
@@ -300,7 +300,7 @@ class IntegracaoFrontServiceTest {
         Usuario u = usuario();
         when(repo.findByEmail("ana@clube.com")).thenReturn(Optional.of(u));
         UsuarioService service = new UsuarioService(repo, mock(GerenciadorTokenJwt.class), mock(AuthenticationManager.class),
-                mock(PasswordEncoder.class), mock(ClubeRepository.class), mock(PerfilRepository.class), mock(ConviteRepository.class));
+                mock(PasswordEncoder.class), mock(ClubeRepository.class), mock(PerfilRepository.class), mock(ConviteRepository.class), mock(UnidadeRepository.class));
 
         UsuarioPerfilUpdateDto dto = new UsuarioPerfilUpdateDto();
         dto.setNome("Ana Souza");
@@ -319,7 +319,7 @@ class IntegracaoFrontServiceTest {
         PasswordEncoder encoder = mock(PasswordEncoder.class);
         when(encoder.matches("errada", "HASH")).thenReturn(false);
         UsuarioService service = new UsuarioService(repo, mock(GerenciadorTokenJwt.class), mock(AuthenticationManager.class),
-                encoder, mock(ClubeRepository.class), mock(PerfilRepository.class), mock(ConviteRepository.class));
+                encoder, mock(ClubeRepository.class), mock(PerfilRepository.class), mock(ConviteRepository.class), mock(UnidadeRepository.class));
 
         UsuarioSenhaUpdateDto dto = new UsuarioSenhaUpdateDto();
         dto.setSenhaAtual("errada");
@@ -343,7 +343,7 @@ class IntegracaoFrontServiceTest {
         when(encoder.matches("atual", "HASH")).thenReturn(true);
         when(encoder.encode("novaSenha123")).thenReturn("HASH2");
         UsuarioService service = new UsuarioService(repo, mock(GerenciadorTokenJwt.class), mock(AuthenticationManager.class),
-                encoder, mock(ClubeRepository.class), mock(PerfilRepository.class), mock(ConviteRepository.class));
+                encoder, mock(ClubeRepository.class), mock(PerfilRepository.class), mock(ConviteRepository.class), mock(UnidadeRepository.class));
 
         UsuarioSenhaUpdateDto dto = new UsuarioSenhaUpdateDto();
         dto.setSenhaAtual("atual");
@@ -361,7 +361,7 @@ class IntegracaoFrontServiceTest {
         PasswordEncoder encoder = mock(PasswordEncoder.class);
         when(encoder.matches("atual", "HASH")).thenReturn(true);
         UsuarioService service = new UsuarioService(repo, mock(GerenciadorTokenJwt.class), mock(AuthenticationManager.class),
-            encoder, mock(ClubeRepository.class), mock(PerfilRepository.class), mock(ConviteRepository.class));
+            encoder, mock(ClubeRepository.class), mock(PerfilRepository.class), mock(ConviteRepository.class), mock(UnidadeRepository.class));
 
         UsuarioSenhaUpdateDto dto = new UsuarioSenhaUpdateDto();
         dto.setSenhaAtual("atual");
@@ -385,7 +385,7 @@ class IntegracaoFrontServiceTest {
         PasswordEncoder encoder = mock(PasswordEncoder.class);
         when(encoder.matches("atual", "HASH")).thenReturn(true);
         UsuarioService service = new UsuarioService(repo, mock(GerenciadorTokenJwt.class), mock(AuthenticationManager.class),
-            encoder, mock(ClubeRepository.class), mock(PerfilRepository.class), mock(ConviteRepository.class));
+            encoder, mock(ClubeRepository.class), mock(PerfilRepository.class), mock(ConviteRepository.class), mock(UnidadeRepository.class));
 
         UsuarioSenhaUpdateDto dto = new UsuarioSenhaUpdateDto();
         dto.setSenhaAtual("atual");

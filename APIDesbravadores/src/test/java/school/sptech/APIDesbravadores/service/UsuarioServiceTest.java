@@ -14,10 +14,14 @@ import school.sptech.APIDesbravadores.domain.Perfil;
 import school.sptech.APIDesbravadores.domain.Unidade;
 import school.sptech.APIDesbravadores.domain.Usuario;
 import school.sptech.APIDesbravadores.dto.UsuarioCriacaoDto;
+import school.sptech.APIDesbravadores.dto.UsuarioResponseDto;
+import school.sptech.APIDesbravadores.exception.AcessoNegadoException;
 import school.sptech.APIDesbravadores.exception.EmailJaCadastradoException;
+import school.sptech.APIDesbravadores.exception.EntidadeNaoEncontradaException;
 import school.sptech.APIDesbravadores.repository.ClubeRepository;
 import school.sptech.APIDesbravadores.repository.ConviteRepository;
 import school.sptech.APIDesbravadores.repository.PerfilRepository;
+import school.sptech.APIDesbravadores.repository.UnidadeRepository;
 import school.sptech.APIDesbravadores.repository.UsuarioRepository;
 
 import java.time.LocalDateTime;
@@ -53,6 +57,9 @@ class UsuarioServiceTest {
 
     @Mock
     private ConviteRepository conviteRepository;
+
+    @Mock
+    private UnidadeRepository unidadeRepository;
 
     @InjectMocks
     private UsuarioService usuarioService;
@@ -141,6 +148,75 @@ class UsuarioServiceTest {
         when(usuarioRepository.findByEmail("ana@email.com")).thenReturn(Optional.of(existente));
 
         assertThrows(EmailJaCadastradoException.class, () -> usuarioService.cadastrarUsuario(request));
+    }
+
+    @Test
+    void atualizarUnidadeReatribuiDentroDoMesmoClube() {
+        Clube clube = new Clube();
+        clube.setId(1);
+        Usuario usuario = new Usuario();
+        usuario.setId(7);
+        usuario.setClube(clube);
+        Unidade unidade = new Unidade();
+        unidade.setId(2);
+        unidade.setClube(clube);
+        when(usuarioRepository.findById(7)).thenReturn(Optional.of(usuario));
+        when(unidadeRepository.findById(2)).thenReturn(Optional.of(unidade));
+
+        UsuarioResponseDto dto = usuarioService.atualizarUnidade(1, 7, 2);
+
+        assertEquals(2, dto.getIdUnidade());
+        assertSame(unidade, usuario.getUnidade());
+        verify(usuarioRepository).save(usuario);
+    }
+
+    @Test
+    void atualizarUnidadeComNuloDesvinculaOConselheiro() {
+        Clube clube = new Clube();
+        clube.setId(1);
+        Unidade unidade = new Unidade();
+        unidade.setId(2);
+        unidade.setClube(clube);
+        Usuario usuario = new Usuario();
+        usuario.setId(7);
+        usuario.setClube(clube);
+        usuario.setUnidade(unidade);
+        when(usuarioRepository.findById(7)).thenReturn(Optional.of(usuario));
+
+        UsuarioResponseDto dto = usuarioService.atualizarUnidade(1, 7, null);
+
+        assertEquals(null, dto.getIdUnidade());
+        assertEquals(null, usuario.getUnidade());
+    }
+
+    @Test
+    void atualizarUnidadeDeUsuarioDeOutroClubeNaoEPermitida() {
+        Clube outro = new Clube();
+        outro.setId(9);
+        Usuario usuario = new Usuario();
+        usuario.setId(7);
+        usuario.setClube(outro);
+        when(usuarioRepository.findById(7)).thenReturn(Optional.of(usuario));
+
+        assertThrows(AcessoNegadoException.class, () -> usuarioService.atualizarUnidade(1, 7, 2));
+    }
+
+    @Test
+    void atualizarUnidadeRejeitaUnidadeDeOutroClube() {
+        Clube clube = new Clube();
+        clube.setId(1);
+        Usuario usuario = new Usuario();
+        usuario.setId(7);
+        usuario.setClube(clube);
+        Clube outro = new Clube();
+        outro.setId(9);
+        Unidade unidade = new Unidade();
+        unidade.setId(2);
+        unidade.setClube(outro);
+        when(usuarioRepository.findById(7)).thenReturn(Optional.of(usuario));
+        when(unidadeRepository.findById(2)).thenReturn(Optional.of(unidade));
+
+        assertThrows(EntidadeNaoEncontradaException.class, () -> usuarioService.atualizarUnidade(1, 7, 2));
     }
 
     private UsuarioCriacaoDto criarRequestDireto() {

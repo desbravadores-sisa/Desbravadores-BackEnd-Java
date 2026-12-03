@@ -13,6 +13,7 @@ import school.sptech.APIDesbravadores.config.GerenciadorTokenJwt;
 import school.sptech.APIDesbravadores.domain.Clube;
 import school.sptech.APIDesbravadores.domain.Convite;
 import school.sptech.APIDesbravadores.domain.Perfil;
+import school.sptech.APIDesbravadores.domain.Unidade;
 import school.sptech.APIDesbravadores.domain.Usuario;
 import school.sptech.APIDesbravadores.dto.UsuarioCriacaoDto;
 import school.sptech.APIDesbravadores.dto.UsuarioLoginDto;
@@ -25,6 +26,7 @@ import school.sptech.APIDesbravadores.mapper.UsuarioMapper;
 import school.sptech.APIDesbravadores.repository.ClubeRepository;
 import school.sptech.APIDesbravadores.repository.ConviteRepository;
 import school.sptech.APIDesbravadores.repository.PerfilRepository;
+import school.sptech.APIDesbravadores.repository.UnidadeRepository;
 import school.sptech.APIDesbravadores.repository.UsuarioRepository;
 
 import java.time.LocalDateTime;
@@ -41,8 +43,9 @@ public class UsuarioService {
     private final ClubeRepository clubeRepository;
     private final PerfilRepository perfilRepository;
     private final ConviteRepository conviteRepository;
+    private final UnidadeRepository unidadeRepository;
 
-    public UsuarioService(UsuarioRepository usuarioRepository, GerenciadorTokenJwt gerenciadorTokenJwt, AuthenticationManager authenticationManager, PasswordEncoder passwordEncoder, ClubeRepository clubeRepository, PerfilRepository perfilRepository, ConviteRepository conviteRepository) {
+    public UsuarioService(UsuarioRepository usuarioRepository, GerenciadorTokenJwt gerenciadorTokenJwt, AuthenticationManager authenticationManager, PasswordEncoder passwordEncoder, ClubeRepository clubeRepository, PerfilRepository perfilRepository, ConviteRepository conviteRepository, UnidadeRepository unidadeRepository) {
         this.usuarioRepository = usuarioRepository;
         this.gerenciadorTokenJwt = gerenciadorTokenJwt;
         this.authenticationManager = authenticationManager;
@@ -50,6 +53,7 @@ public class UsuarioService {
         this.clubeRepository = clubeRepository;
         this.perfilRepository = perfilRepository;
         this.conviteRepository = conviteRepository;
+        this.unidadeRepository = unidadeRepository;
     }
 
     public void validacaoClube(Integer idClube){
@@ -167,6 +171,26 @@ public class UsuarioService {
         }
         List<Usuario> usuarios = usuarioRepository.findByClubeIdAndAtivo(idClube,true);
         return usuarios.stream().map(UsuarioMapper::toResponse).toList();
+    }
+
+    /** Diretoria reatribui a unidade de um usuário do seu clube (ou remove o vínculo com idUnidade nulo). */
+    @Transactional
+    public UsuarioResponseDto atualizarUnidade(Integer idClube, Integer idUsuario, Integer idUnidade) {
+        Usuario usuario = usuarioRepository.findById(idUsuario)
+                .orElseThrow(UsuarioNaoEncontradoException::new);
+        if (usuario.getClube() == null || !usuario.getClube().getId().equals(idClube)) {
+            throw new AcessoNegadoException("O usuário não pertence a este clube.");
+        }
+        if (idUnidade == null) {
+            usuario.setUnidade(null);
+        } else {
+            Unidade unidade = unidadeRepository.findById(idUnidade)
+                    .filter(u -> u.getClube() != null && idClube.equals(u.getClube().getId()))
+                    .orElseThrow(() -> new EntidadeNaoEncontradaException("Unidade não encontrada neste clube"));
+            usuario.setUnidade(unidade);
+        }
+        usuarioRepository.save(usuario);
+        return UsuarioMapper.toResponse(usuario);
     }
 
     @Transactional
