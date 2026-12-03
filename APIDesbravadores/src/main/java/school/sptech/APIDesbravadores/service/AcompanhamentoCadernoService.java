@@ -184,20 +184,42 @@ public class AcompanhamentoCadernoService {
         Desbravador desbravador = elegiveis.stream().filter(d -> d.getId().equals(idDesbravador)).findFirst()
                 .orElseThrow(() -> new EntidadeNaoEncontradaException(
                         "Desbravador não está na sua unidade ou não está vinculado ao caderno desta tarefa"));
+        return marcar(tu, tarefa, List.of(desbravador), concluiu, idUnidade, idClube);
+    }
 
+    /** Marca (ou desmarca) de uma vez todas as crianças elegíveis da unidade no check-in. */
+    @Transactional
+    public CheckinDto marcarTodosCheckin(Integer idTarefa, boolean concluiu, Integer idUnidade, Integer idClube) {
+        TarefaUnidade tu = vinculoTarefaDaUnidade(idTarefa, idUnidade, idClube);
+        Tarefa tarefa = exigirTarefaDeCaderno(tu);
+        if (tu.getStatusKanban() == StatusKanban.CONCLUIDA) {
+            throw new RequisicaoInvalidaException("Tarefa já concluída pela Diretoria; o check-in não pode mudar");
+        }
+        List<Desbravador> elegiveis = elegiveisNaUnidade(tarefa.getCaderno().getId(), idUnidade);
+        if (elegiveis.isEmpty()) {
+            return montarCheckin(tu, tarefa, idUnidade, idClube);
+        }
+        return marcar(tu, tarefa, elegiveis, concluiu, idUnidade, idClube);
+    }
+
+    private CheckinDto marcar(TarefaUnidade tu, Tarefa tarefa, List<Desbravador> desbravadores,
+                              boolean concluiu, Integer idUnidade, Integer idClube) {
         ExecucaoCaderno execucao = execucaoDe(tu, true);
-        ChecklistCaderno item = checklistRepository
-                .findFirstByExecucaoCadernoIdAndDesbravadorId(execucao.getId(), desbravador.getId())
-                .orElseGet(() -> {
-                    ChecklistCaderno novo = new ChecklistCaderno();
-                    novo.setExecucaoCaderno(execucao);
-                    novo.setDesbravador(desbravador);
-                    return novo;
-                });
-        item.setConcluiuTarefa(concluiu);
-        item.setDataMarcacao(LocalDateTime.now());
-        checklistRepository.save(item);
+        for (Desbravador desbravador : desbravadores) {
+            ChecklistCaderno item = checklistRepository
+                    .findFirstByExecucaoCadernoIdAndDesbravadorId(execucao.getId(), desbravador.getId())
+                    .orElseGet(() -> {
+                        ChecklistCaderno novo = new ChecklistCaderno();
+                        novo.setExecucaoCaderno(execucao);
+                        novo.setDesbravador(desbravador);
+                        return novo;
+                    });
+            item.setConcluiuTarefa(concluiu);
+            item.setDataMarcacao(LocalDateTime.now());
+            checklistRepository.save(item);
+        }
 
+        List<Desbravador> elegiveis = elegiveisNaUnidade(tarefa.getCaderno().getId(), idUnidade);
         Set<Integer> marcados = marcadosNaExecucao(execucao.getId());
         int totalMarcados = (int) elegiveis.stream().filter(d -> marcados.contains(d.getId())).count();
         boolean emRevisao = tu.getStatusKanban() == StatusKanban.EM_REVISAO;
@@ -208,7 +230,7 @@ public class AcompanhamentoCadernoService {
                 : tu.getStatusKanban() == null ? StatusKanban.A_FAZER : tu.getStatusKanban();
         aplicarStatus(tu, execucao, novo, totalMarcados, elegiveis.size());
 
-        atualizarConclusao(desbravador.getId(), tarefa.getCaderno().getId());
+        desbravadores.forEach(d -> atualizarConclusao(d.getId(), tarefa.getCaderno().getId()));
         return montarCheckin(tu, tarefa, idUnidade, idClube);
     }
 

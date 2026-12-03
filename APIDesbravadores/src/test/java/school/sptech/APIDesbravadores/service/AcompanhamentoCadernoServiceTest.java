@@ -34,6 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -147,6 +148,30 @@ class AcompanhamentoCadernoServiceTest {
         assertEquals("EM REVISAO", completo.statusKanban());
         assertEquals(2, completo.marcados());
         verify(evidenciaRepo).save(any(Evidencia.class));
+    }
+
+    @Test
+    void marcarTodosMarcaAsCriancasDeUmaVezEVaiParaRevisao() {
+        CheckinDto dto = service.marcarTodosCheckin(40, true, 2, 10);
+
+        assertEquals("EM REVISAO", dto.statusKanban());
+        assertEquals(2, dto.marcados());
+        assertTrue(checklists.stream().allMatch(c -> Boolean.TRUE.equals(c.getConcluiuTarefa())));
+    }
+
+    @Test
+    void desmarcarTodosVoltaParaAndamentoERetiraAPendencia() {
+        service.marcarTodosCheckin(40, true, 2, 10);
+        Evidencia pendencia = new Evidencia();
+        pendencia.setId(1);
+        pendencia.setUrlS3(AcompanhamentoCadernoService.URL_CHECKIN);
+        when(evidenciaRepo.findByUnidadeTarefaIdIn(anyCollection())).thenReturn(List.of(pendencia));
+
+        CheckinDto dto = service.marcarTodosCheckin(40, false, 2, 10);
+
+        assertEquals("EM ANDAMENTO", dto.statusKanban());
+        assertEquals(0, dto.marcados());
+        verify(evidenciaRepo).delete(pendencia);
     }
 
     @Test

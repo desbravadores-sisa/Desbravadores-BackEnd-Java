@@ -90,6 +90,17 @@ public class AcompanhamentoCadernoController {
         return ResponseEntity.ok(service.marcarCheckin(idTarefa, idDesbravador, dto.concluiu(), u.getIdUnidade(), u.getIdClube()));
     }
 
+    @PutMapping("/tarefas/{idTarefa}/checkin")
+    @PreAuthorize("hasRole('CONSELHEIRO')")
+    @Operation(summary = "Marcar/desmarcar todas as crianças no check-in",
+            description = "Aplica a marcação a todas as crianças elegíveis de uma vez; todas marcadas → EM REVISAO")
+    public ResponseEntity<CheckinDto> marcarTodos(@PathVariable Integer idTarefa,
+                                                  @RequestBody @Valid CheckinMarcacaoDto dto,
+                                                  @AuthenticationPrincipal UsuarioDetalhesDto u) {
+        if (u == null) return ResponseEntity.status(401).build();
+        return ResponseEntity.ok(service.marcarTodosCheckin(idTarefa, dto.concluiu(), u.getIdUnidade(), u.getIdClube()));
+    }
+
     @PostMapping("/tarefas/{idTarefa}/checkin/enviar")
     @PreAuthorize("hasRole('CONSELHEIRO')")
     @Operation(summary = "Enviar check-in parcial para revisão",
