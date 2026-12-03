@@ -132,6 +132,7 @@ public class EvidenciaService {
     public EvidenciaResponseDto create(EvidenciaCriacaoDto dto) {
         TarefaUnidade tarefaUnidade = tarefaUnidadeRepository.findById(dto.getIdTarefaUnidade())
                 .orElseThrow(() -> new EntidadeNaoEncontradaException("TarefaUnidade não encontrada com ID: " + dto.getIdTarefaUnidade()));
+        exigirTarefaSemCaderno(tarefaUnidade);
         Evidencia evidencia = EvidenciaMapper.toEntity(dto, tarefaUnidade);
         evidenciaRepository.save(evidencia);
         return EvidenciaMapper.toResponseDto(evidencia);
@@ -145,6 +146,11 @@ public class EvidenciaService {
         if (dto.getIdTarefaUnidade() != null) {
             tarefaUnidade = tarefaUnidadeRepository.findById(dto.getIdTarefaUnidade())
                     .orElseThrow(() -> new EntidadeNaoEncontradaException("TarefaUnidade não encontrada com ID: " + dto.getIdTarefaUnidade()));
+            exigirTarefaSemCaderno(tarefaUnidade);
+        }
+        // Só bloqueia quando um arquivo é associado; a decisão (status) do check-in de caderno continua permitida.
+        if (dto.getUrlS3() != null && !dto.getUrlS3().isBlank()) {
+            exigirTarefaSemCaderno(tarefaUnidade != null ? tarefaUnidade : evidencia.getUnidadeTarefa());
         }
         EvidenciaMapper.updateEntity(dto, evidencia, tarefaUnidade);
 
@@ -164,6 +170,18 @@ public class EvidenciaService {
         }
         evidenciaRepository.save(evidencia);
         return EvidenciaMapper.toResponseDto(evidencia);
+    }
+
+    /**
+     * Tarefas de caderno usam o check-in das crianças; nunca recebem arquivo de evidência.
+     * A aprovação do check-in pela Diretoria continua usando status/pontuação.
+     */
+    private static void exigirTarefaSemCaderno(TarefaUnidade tarefaUnidade) {
+        if (tarefaUnidade != null && tarefaUnidade.getTarefa() != null
+                && "CADERNO".equalsIgnoreCase(tarefaUnidade.getTarefa().getTipoTarefa())) {
+            throw new RequisicaoInvalidaException(
+                    "Tarefas de caderno não aceitam evidência; use o check-in das crianças");
+        }
     }
 
     /**

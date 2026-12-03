@@ -130,6 +130,37 @@ class TarefaKanbanServiceTest {
     }
 
     @Test
+    void checkinDeCadernoNaoContaComoEvidenciaNoKanban() {
+        TarefaUnidade clube = vinculo("CLUBE", StatusKanban.EM_REVISAO, null, ciclo);
+        TarefaUnidade caderno = vinculo("CADERNO", StatusKanban.EM_REVISAO, caderno12, ciclo);
+        when(tuRepo.findByUnidadeId(2)).thenReturn(List.of(clube, caderno));
+        Desbravador crianca = new Desbravador();
+        crianca.setAtivo(true);
+        DesbravadorCaderno vinculoCrianca = new DesbravadorCaderno();
+        vinculoCrianca.setDesbravador(crianca);
+        vinculoCrianca.setCaderno(caderno12);
+        when(vinculoRepo.findByDesbravadorUnidadeId(2)).thenReturn(List.of(vinculoCrianca));
+
+        Evidencia arquivoDoClube = new Evidencia();
+        arquivoDoClube.setUnidadeTarefa(clube);
+        arquivoDoClube.setUrlS3("https://s3.amazonaws.com/foto.png");
+        Evidencia checkinDoCaderno = new Evidencia();
+        checkinDoCaderno.setUnidadeTarefa(caderno);
+        checkinDoCaderno.setUrlS3(AcompanhamentoCadernoService.URL_CHECKIN);
+        when(evidenciaRepo.findByUnidadeTarefaIdIn(anyCollection()))
+                .thenReturn(List.of(arquivoDoClube, checkinDoCaderno));
+
+        Map<String, List<TarefaResponseDto>> kanban = service.getKanbanDaUnidade(2, 10);
+
+        TarefaResponseDto clubeDto = kanban.get("EM REVISAO").stream()
+                .filter(d -> "CLUBE".equals(d.getTipoTarefa())).findFirst().orElseThrow();
+        TarefaResponseDto cadernoDto = kanban.get("EM REVISAO").stream()
+                .filter(d -> "CADERNO".equals(d.getTipoTarefa())).findFirst().orElseThrow();
+        assertTrue(clubeDto.getPossuiEvidencia());
+        assertEquals(false, cadernoDto.getPossuiEvidencia());
+    }
+
+    @Test
     void moverAceitaRotuloComAcentoEAlteraOVinculoDaUnidade() {
         TarefaUnidade tu = vinculo("CLUBE", StatusKanban.A_FAZER, null, ciclo);
         tu.setPrazoEntrega(LocalDateTime.of(2026, 11, 20, 23, 59));

@@ -284,8 +284,13 @@ public class TarefaService {
                         java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())).thenComparing(TarefaUnidade::getId))
                 .toList();
 
+        // "Com evidência" é só arquivo real de tarefa de clube. O check-in de caderno grava
+        // uma linha interna (URL_CHECKIN) que é pendência da Diretoria, não evidência.
         java.util.Set<Integer> comEvidencia = vinculos.isEmpty() || evidenciaRepository == null ? java.util.Set.of()
                 : evidenciaRepository.findByUnidadeTarefaIdIn(vinculos.stream().map(TarefaUnidade::getId).toList()).stream()
+                .filter(e -> e.getUnidadeTarefa() != null && e.getUnidadeTarefa().getTarefa() != null)
+                .filter(e -> !"CADERNO".equalsIgnoreCase(e.getUnidadeTarefa().getTarefa().getTipoTarefa()))
+                .filter(e -> e.getUrlS3() == null || !AcompanhamentoCadernoService.URL_CHECKIN.equals(e.getUrlS3()))
                 .map(e -> e.getUnidadeTarefa().getId())
                 .collect(Collectors.toSet());
 
