@@ -181,6 +181,9 @@ public class UsuarioService {
         if (usuario.getClube() == null || !usuario.getClube().getId().equals(idClube)) {
             throw new AcessoNegadoException("O usuário não pertence a este clube.");
         }
+        if (usuario.getPerfil() != null && "Diretoria".equalsIgnoreCase(usuario.getPerfil().getNome())) {
+            throw new RequisicaoInvalidaException("Usuários da Diretoria não possuem unidade.");
+        }
         if (idUnidade == null) {
             usuario.setUnidade(null);
         } else {
